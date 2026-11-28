@@ -170,6 +170,43 @@ for name, scale, distance in [('Material_53', 45, 0.008), ('Material_39', 180, 0
     links.new(noise.outputs['Fac'], bump.inputs['Height'])
     links.new(bump.outputs['Normal'], shader.inputs['Normal'])
 
+# The browser adds 3 m paving joints in a shader, which glTF does not export.
+paving = bpy.data.materials['Material_29']
+nodes = paving.node_tree.nodes
+links = paving.node_tree.links
+shader = nodes['Principled BSDF']
+base_color = shader.inputs['Base Color'].links[0].from_socket
+coordinates = nodes.new('ShaderNodeNewGeometry')
+axes = nodes.new('ShaderNodeSeparateXYZ')
+links.new(coordinates.outputs['Position'], axes.inputs[0])
+joints = []
+for axis in ('X', 'Y'):
+    scale = nodes.new('ShaderNodeMath')
+    scale.operation = 'MULTIPLY'
+    scale.inputs[1].default_value = math.pi / 3
+    links.new(axes.outputs[axis], scale.inputs[0])
+    sine = nodes.new('ShaderNodeMath')
+    sine.operation = 'SINE'
+    links.new(scale.outputs[0], sine.inputs[0])
+    absolute = nodes.new('ShaderNodeMath')
+    absolute.operation = 'ABSOLUTE'
+    links.new(sine.outputs[0], absolute.inputs[0])
+    joint = nodes.new('ShaderNodeMath')
+    joint.operation = 'LESS_THAN'
+    joint.inputs[1].default_value = math.sin(math.pi * 0.022 / 3)
+    links.new(absolute.outputs[0], joint.inputs[0])
+    joints.append(joint.outputs[0])
+joint_mask = nodes.new('ShaderNodeMath')
+joint_mask.operation = 'MAXIMUM'
+for index, joint in enumerate(joints):
+    links.new(joint, joint_mask.inputs[index])
+mix = nodes.new('ShaderNodeMixRGB')
+mix.blend_type = 'MULTIPLY'
+mix.inputs[2].default_value = (0.55, 0.55, 0.55, 1)
+links.new(joint_mask.outputs[0], mix.inputs[0])
+links.new(base_color, mix.inputs[1])
+links.new(mix.outputs[0], shader.inputs['Base Color'])
+
 camera = bpy.data.objects.new('Seat camera', bpy.data.cameras.new('Seat camera'))
 scene.collection.objects.link(camera)
 scene.camera = camera
