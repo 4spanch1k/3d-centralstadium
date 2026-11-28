@@ -170,6 +170,42 @@ for name, scale, distance in [('Material_53', 45, 0.008), ('Material_39', 180, 0
     links.new(noise.outputs['Fac'], bump.inputs['Height'])
     links.new(bump.outputs['Normal'], shader.inputs['Normal'])
 
+# Replace the exported fallback stripes with the live pitch shader's mowing pattern.
+old_stripes = bpy.data.materials['Material_9']
+for obj in scene.objects:
+    if obj.type == 'MESH' and old_stripes in obj.data.materials.values():
+        obj.hide_render = True
+grass = bpy.data.materials['Material_8']
+nodes = grass.node_tree.nodes
+links = grass.node_tree.links
+shader = nodes['Principled BSDF']
+color = shader.inputs['Base Color'].links[0].from_socket
+coordinates = nodes.new('ShaderNodeNewGeometry')
+axes = nodes.new('ShaderNodeSeparateXYZ')
+links.new(coordinates.outputs['Position'], axes.inputs[0])
+for axis, width, strength in (('X', 5.25, 0.13), ('Y', 6.8, 0.045)):
+    scale = nodes.new('ShaderNodeMath')
+    scale.operation = 'MULTIPLY'
+    scale.inputs[1].default_value = math.pi / width
+    links.new(axes.outputs[axis], scale.inputs[0])
+    sine = nodes.new('ShaderNodeMath')
+    sine.operation = 'SINE'
+    links.new(scale.outputs[0], sine.inputs[0])
+    stripe = nodes.new('ShaderNodeMath')
+    stripe.operation = 'GREATER_THAN'
+    links.new(sine.outputs[0], stripe.inputs[0])
+    factor = nodes.new('ShaderNodeMapRange')
+    factor.inputs['To Min'].default_value = 1 - strength
+    factor.inputs['To Max'].default_value = 1 + strength
+    links.new(stripe.outputs[0], factor.inputs['Value'])
+    mix = nodes.new('ShaderNodeMixRGB')
+    mix.blend_type = 'MULTIPLY'
+    mix.inputs[0].default_value = 1
+    links.new(color, mix.inputs[1])
+    links.new(factor.outputs[0], mix.inputs[2])
+    color = mix.outputs[0]
+links.new(color, shader.inputs['Base Color'])
+
 # The browser adds 3 m paving joints in a shader, which glTF does not export.
 paving = bpy.data.materials['Material_29']
 nodes = paving.node_tree.nodes
