@@ -29,6 +29,41 @@ bpy.ops.import_scene.gltf(filepath=str(root / 'work/exports/stadium-scene.glb'))
 scene = bpy.context.scene
 bpy.context.view_layer.update()
 
+# The scene export predates the current mast and seat models.
+old_masts = [obj for obj in scene.objects if obj.type == 'MESH' and any(
+    material and material.name in {'Mast steel', 'Lamp housing', 'Lamp face'}
+    for material in obj.data.materials
+)]
+if len(old_masts) != 3:
+    raise ValueError(f'Ожидались три части мачт, найдены: {len(old_masts)}')
+for obj in old_masts:
+    obj.hide_render = True
+bpy.ops.object.select_all(action='DESELECT')
+bpy.ops.import_scene.gltf(filepath=str(root / 'outputs/stadium-pilot/public/floodlight-masts.glb'))
+
+seat_materials = {'Material_39', 'Material_40', 'Material_41', 'Material_42'}
+seat_objects = [obj for obj in scene.objects if obj.type == 'MESH' and any(
+    material and material.name in seat_materials for material in obj.data.materials
+)]
+if not seat_objects:
+    raise ValueError('Кресла не найдены в экспорте сцены')
+bpy.ops.object.select_all(action='DESELECT')
+bpy.ops.import_scene.gltf(filepath=str(root / 'outputs/stadium-pilot/public/stadium-seat.glb'))
+seat_import = list(bpy.context.selected_objects)
+seat_template = next(obj for obj in seat_import if obj.type == 'MESH')
+seat_meshes = {}
+for obj in seat_objects:
+    material = obj.data.materials[0]
+    if material.name not in seat_meshes:
+        mesh = seat_template.data.copy()
+        mesh.materials.clear()
+        mesh.materials.append(material)
+        seat_meshes[material.name] = mesh
+    obj.data = seat_meshes[material.name]
+for obj in seat_import:
+    bpy.data.objects.remove(obj, do_unlink=True)
+print('REFRESHED_MODELS', len(old_masts), len(seat_objects), len(seat_meshes), flush=True)
+
 # glTF lines import as mesh edges, which Cycles cannot render without thickness.
 net_material = bpy.data.materials.new('Goal net')
 net_material.diffuse_color = (0.8, 0.84, 0.8, 1)
