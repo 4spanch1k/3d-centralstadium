@@ -199,7 +199,9 @@ for view in (('phone', 'desktop', 'panorama') if args.view == 'all' else ('phone
     if view == 'panorama':
         camera.data.panorama_type = 'EQUIRECTANGULAR'
         camera.rotation_euler = (math.radians(90), 0, math.radians(180))
-    camera.data.angle = math.radians(80 if view == 'phone' else 64)
+    camera.data.angle = math.radians(70 if view == 'phone' else 64)
+    # The mobile booking panel covers the lower screen; Three.js shifts the viewport down by 16%.
+    camera.data.shift_y = -0.16 if view == 'phone' else 0
     scene.render.resolution_x, scene.render.resolution_y = (1170, 2532) if view == 'phone' else (2048, 1024) if view == 'panorama' else (2560, 1440)
     scene.render.filepath = str(out / (f'{view}-draft.png' if args.percent != 100 else f'{view}.png'))
     started = time.monotonic()
