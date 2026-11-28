@@ -19,6 +19,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--view', choices=('phone', 'desktop', 'both', 'all'), required=True)
 parser.add_argument('--percent', type=int, default=100)
 parser.add_argument('--samples', type=int, default=64)
+parser.add_argument('--desktop-viewport-height', type=int, default=720, help='Высота окна браузера в CSS-пикселях для сравнения с видом с места')
 parser.add_argument('--no-crowd', action='store_true')
 parser.add_argument('--out', default='work/screenshots/hero-frame')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -202,6 +203,8 @@ for view in (('phone', 'desktop', 'panorama') if args.view == 'all' else ('phone
     camera.data.angle = math.radians(70 if view == 'phone' else 64)
     # The mobile booking panel covers the lower screen; Three.js shifts the viewport down by 16%.
     camera.data.shift_y = -0.16 if view == 'phone' else 0
+    # The desktop booking panel moves the viewport centre 180 CSS pixels to the right.
+    camera.data.shift_x = 180 / args.desktop_viewport_height if view == 'desktop' else 0
     scene.render.resolution_x, scene.render.resolution_y = (1170, 2532) if view == 'phone' else (2048, 1024) if view == 'panorama' else (2560, 1440)
     scene.render.filepath = str(out / (f'{view}-draft.png' if args.percent != 100 else f'{view}.png'))
     started = time.monotonic()
