@@ -50,6 +50,13 @@ for x, distance in ((-62, 91), (-36, 94), (40, 94), (64, 91)):
         for dy in (-1, 1):
             beam('Mast steel', (x + dx * 1.25, y + dy * 1.25, 0),
                  (x + dx * 0.55, y + dy * 0.55, 37), 0.15, 0.15)
+    for z in range(6, 37, 6):
+        radius = 1.25 - z * 0.7 / 37
+        for side in (-1, 1):
+            beam('Mast steel', (x - radius, y + side * radius, z),
+                 (x + radius, y + side * radius, z), 0.08, 0.08)
+            beam('Mast steel', (x + side * radius, y - radius, z),
+                 (x + side * radius, y + radius, z), 0.08, 0.08)
     for z in range(0, 36, 3):
         bottom = 1.25 - z * 0.7 / 37
         top = 1.25 - (z + 3) * 0.7 / 37
