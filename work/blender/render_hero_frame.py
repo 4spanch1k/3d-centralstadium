@@ -45,11 +45,25 @@ for obj in list(scene.objects):
     curve.bevel_depth = 0.006
     curve.bevel_resolution = 1
     curve.materials.append(net_material)
-    for edge in obj.data.edges:
+
+    def net_line(start, end):
         line = curve.splines.new('POLY')
         line.points.add(1)
-        for point, index in zip(line.points, edge.vertices):
-            point.co = (*points[index], 1)
+        line.points[0].co = (*start, 1)
+        line.points[1].co = (*end, 1)
+
+    for edge in obj.data.edges:
+        net_line(points[edge.vertices[0]], points[edge.vertices[1]])
+    front = min(side * point.x for point in points)
+    depth = max(side * point.x for point in points) - front
+    bottom, top = min(point.z for point in points), max(point.z for point in points)
+    for y in (min(point.y for point in points), max(point.y for point in points)):
+        for index in range(1, 8):
+            part = index / 8
+            x = side * (front + depth * part)
+            z = bottom + (top - bottom) * part
+            net_line((side * front, y, z), (side * (front + depth * (1 - part)), y, z))
+            net_line((x, y, bottom), (x, y, top - (top - bottom) * part))
     scene.collection.objects.link(bpy.data.objects.new('Goal net', curve))
 if len(nets) != 2:
     raise ValueError(f'Ожидались сетки двух ворот, найдены: {len(nets)}')
