@@ -26,6 +26,34 @@ random.seed(4421)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(root / 'work/exports/stadium-scene.glb'))
 scene = bpy.context.scene
+bpy.context.view_layer.update()
+
+# glTF lines import as mesh edges, which Cycles cannot render without thickness.
+net_material = bpy.data.materials.new('Goal net')
+net_material.diffuse_color = (0.8, 0.84, 0.8, 1)
+nets = set()
+for obj in list(scene.objects):
+    if obj.type != 'MESH' or not obj.data.edges or obj.data.polygons:
+        continue
+    points = [obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
+    side = 1 if sum(point.x for point in points) > 0 else -1
+    if side in nets:
+        continue
+    nets.add(side)
+    curve = bpy.data.curves.new('Goal net', 'CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth = 0.006
+    curve.bevel_resolution = 1
+    curve.materials.append(net_material)
+    for edge in obj.data.edges:
+        line = curve.splines.new('POLY')
+        line.points.add(1)
+        for point, index in zip(line.points, edge.vertices):
+            point.co = (*points[index], 1)
+    scene.collection.objects.link(bpy.data.objects.new('Goal net', curve))
+if len(nets) != 2:
+    raise ValueError(f'Ожидались сетки двух ворот, найдены: {len(nets)}')
+
 world = bpy.data.worlds.new('Daylight sky')
 world.use_nodes = True
 scene.world = world
